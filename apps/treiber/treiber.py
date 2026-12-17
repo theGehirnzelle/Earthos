@@ -18,6 +18,8 @@ from pathlib import Path
 PCI_DEVICES = Path("/sys/bus/pci/devices")
 PCI_IDS = [Path("/usr/share/hwdata/pci.ids"), Path("/usr/share/misc/pci.ids")]
 OS_RELEASE = Path("/etc/os-release")
+EFI_FOLDER = Path("/sys/firmware/efi")  # only exists if the computer was started via UEFI
+MOK_KEY = "/var/lib/dkms/mok.pub"       # Debian signs self-built drivers with this key
 
 NVIDIA = "10de"
 TEST_DEVICE = "1f08"  # GeForce RTX 2060
@@ -152,8 +154,12 @@ class Driverscript():
             if subprocess.run(command, env=environment).returncode != 0:
                 print("Error: The command failed.")
                 return False
-        print("Done. Please restart the computer.")
-        print("If Secure Boot is enabled, you may have to confirm a key during the restart.")
+        print("Done. The driver is installed.")
+        # Only skip the key step if Secure Boot is definitely off (None = unknown).
+        if self.secureboot_status() is not False:
+            print("Before restarting, register the key (you choose a one-time password):")
+            print(f"  sudo mokutil --import {MOK_KEY}")
+        print("Then restart the computer: sudo systemctl reboot")
         return True
 
     def start(self, install=False):
@@ -206,19 +212,51 @@ class Driverscript():
                 needed_types.add(driver_type)
         if not needed_types:
             return True
+
+        # Step 4: Check Secure Boot.
+        secureboot = self.secureboot_status()
+        print("Secure Boot:", {True: "enabled", False: "disabled", None: "unknown"}[secureboot])
         if "hint" in recipe:
             print(recipe["hint"])
             return True
 
-        # Step 4: Choose the packages. Only one driver type can be installed at a time.
+        # Step 5: Choose the packages. Only one driver type can be installed at a time.
         # For mixed cards "proprietary" fits, it supports Maxwell to Ada.
         packages = recipe["proprietary" if "proprietary" in needed_types else "open"]
+        # Explain the blue screen BEFORE installing, so that nobody is surprised by it.
+        if secureboot is not False:
+            print("  If Secure Boot is on, the new driver only loads after you confirm its key:")
+            print("  1. After the installation, register the key with the command shown then.")
+            print("  2. Restart. A blue screen (MOK Management) appears.")
+            print("  3. Choose 'Enroll MOK', 'Continue', 'Yes' and enter your one-time password.")
         if self.test or not install:
             print("Would run:", " ".join(recipe["command"] + packages))
             return True
 
-        # Step 5: Really install.
+        # Step 6: Really install.
         return self.install_nvidia_driver(recipe, packages)
+
+    def secureboot_status(self):
+        """Checks Secure Boot. Returns True (on), False (off) or None (unknown).
+
+        With Secure Boot on, the computer only loads drivers signed with a key it
+        trusts. The tool "mokutil --sb-state" prints "SecureBoot enabled" or
+        "SecureBoot disabled".
+        """
+        # Without UEFI (old BIOS, many VMs) there is no Secure Boot.
+        if not EFI_FOLDER.exists():
+            return False
+        try:
+            # capture_output + text: we get the output as a string instead of it being printed.
+            result = subprocess.run(["mokutil", "--sb-state"], capture_output=True, text=True)
+        except FileNotFoundError:
+            # mokutil is not installed.
+            return None
+        if "SecureBoot enabled" in result.stdout:
+            return True
+        if "SecureBoot disabled" in result.stdout:
+            return False
+        return None
 
 
 if __name__ == "__main__":

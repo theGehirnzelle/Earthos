@@ -130,8 +130,16 @@ nimmst du dort `Gio.Subprocess`, damit die App nicht einfriert.
 ## Schritt 6: Secure Boot und Neustart
 
 Ist Secure Boot an (`mokutil --sb-state`), muss der Treiber signiert werden. Debian macht das
-automatisch, aber beim nächsten Start fragt ein blauer Bildschirm („MOK Management“), ob der
-Schlüssel erlaubt werden soll. **Deine App sollte das vorher erklären.** Am Ende ein Knopf
+automatisch, aber der Rechner vertraut dem Schlüssel noch nicht. Den musst du nach der
+Installation **einmal selbst anmelden** und dir dabei ein Einmal-Passwort ausdenken:
+
+```bash
+sudo mokutil --import /var/lib/dkms/mok.pub
+```
+
+Erst dann erscheint beim nächsten Start ein blauer Bildschirm („MOK Management“). Dort wählst du
+„Enroll MOK“, „Continue“, „Yes“ und gibst das Einmal-Passwort ein. Ohne diesen Schritt lädt der
+NVIDIA-Treiber nicht. **Deine App sollte das vorher erklären.** Am Ende ein Knopf
 **„Jetzt neu starten“** (`systemctl reboot`).
 
 ## Schritt 7: Fest in EarthOS einbauen
