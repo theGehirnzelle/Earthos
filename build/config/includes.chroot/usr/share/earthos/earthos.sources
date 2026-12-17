@@ -1,0 +1,7 @@
+# EarthOS package repository: updates for EarthOS's own packages (e.g. earthos-treiber).
+# The installer copies this file to /etc/apt/sources.list.d/.
+Types: deb
+URIs: https://thegehirnzelle.github.io/Earthos/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/earthos-archive-keyring.asc

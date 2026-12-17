@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the Debian package earthos-treiber from treiber.py. Does not need root.
 # Usage:  ./build-deb.sh [output folder]     (default: current folder)
+#         EARTHOS_VERSION_SUFFIX=+42 ./build-deb.sh ...   appends a build number to the version
 set -euo pipefail
 umask 022   # new folders get the permissions 755, which dpkg-deb requires
 
@@ -21,6 +22,13 @@ install -D -m 755 "$SOURCE_DIR/treiber.py" "$STAGE/usr/bin/earthos-treiber"
 
 # live-build expects file names like name_version_architecture.deb.
 VERSION="$(sed -n 's/^Version: //p' "$CONTROL")"
+
+# The package repository workflow adds a build number (e.g. "+42"), so that every
+# published package is newer than the one before and apt offers it as an update.
+if [ -n "${EARTHOS_VERSION_SUFFIX:-}" ]; then
+  VERSION="${VERSION}${EARTHOS_VERSION_SUFFIX}"
+  sed -i "s/^Version: .*/Version: ${VERSION}/" "$STAGE/DEBIAN/control"
+fi
 mkdir -p "$OUTPUT_DIR"
 # --root-owner-group: the files belong to root, not to the user who builds the package.
 dpkg-deb --root-owner-group --build "$STAGE" "$OUTPUT_DIR/earthos-treiber_${VERSION}_all.deb"

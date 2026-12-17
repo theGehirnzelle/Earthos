@@ -1,0 +1,85 @@
+# Builds EarthOS's own packages and publishes them as an apt repository on GitHub Pages:
+# https://thegehirnzelle.github.io/Earthos/
+# On pull requests it only checks that everything builds; it publishes from main.
+# Setup and how releases work: apt-repo/README.md
+name: Package repository
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "apt-repo/**"
+      - "build/config/includes.chroot/usr/share/keyrings/**"
+      - "build/config/includes.chroot/usr/share/earthos/earthos.sources"
+      - ".github/workflows/apt-repo.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "apt-repo/**"
+      - "build/config/includes.chroot/usr/share/keyrings/**"
+      - "build/config/includes.chroot/usr/share/earthos/earthos.sources"
+      - ".github/workflows/apt-repo.yml"
+  workflow_dispatch:   # "Run workflow" button on GitHub, to publish again by hand
+
+permissions:
+  contents: read
+
+# Never publish two versions at the same time.
+concurrency:
+  group: apt-repo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils
+
+      - name: Build packages
+        env:
+          # The run number goes up with every run, so every published version is newer.
+          EARTHOS_VERSION_SUFFIX: "+${{ github.run_number }}"
+        run: bash apps/treiber/build-deb.sh debs
+
+      - name: Import signing key
+        if: env.PUBLISH == 'true'
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::The secret APT_SIGNING_KEY is missing. See apt-repo/README.md."
+            exit 1
+          fi
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+
+      - name: Build repository
+        run: |
+          if [ "$PUBLISH" = "true" ]; then export SIGN=1; fi
+          bash apt-repo/build-repo.sh debs site
+
+      - name: Upload for GitHub Pages
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
