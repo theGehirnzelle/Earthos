@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs INSIDE the new system during the build and connects the driver tool (earthos-treiber).
+set -e
+
+# 1. Installer: add our step after "sources-final", when the package sources are ready.
+#    What the step does is defined in /etc/calamares/modules/shellprocess-earthos-treiber.conf.
+SETTINGS=/etc/calamares/settings.conf
+if grep -q '^sequence:' "$SETTINGS" && grep -q '^  - sources-final$' "$SETTINGS"; then
+  sed -i \
+    -e 's/^sequence:/instances:\n- id: earthos-treiber\n  module: shellprocess\n  config: shellprocess-earthos-treiber.conf\n\nsequence:/' \
+    -e 's/^  - sources-final$/  - sources-final\n  - shellprocess@earthos-treiber/' \
+    "$SETTINGS"
+else
+  echo "WARNING: The driver step could not be added to the installer"
+fi
+
+# 2. Terminal: show a hint if an NVIDIA driver is missing, once per login.
+#    Not in the live system, because nothing is installed there permanently.
+cat >> /etc/bash.bashrc <<'BASHRC'
+
+# EarthOS: hint if an NVIDIA driver is missing (once per login)
+if [ -x /usr/bin/earthos-treiber ] && [ ! -d /run/live ] \
+   && [ -n "$XDG_RUNTIME_DIR" ] && [ ! -e "$XDG_RUNTIME_DIR/earthos-treiber-notice" ]; then
+  touch "$XDG_RUNTIME_DIR/earthos-treiber-notice"
+  /usr/bin/earthos-treiber --notice
+fi
+BASHRC

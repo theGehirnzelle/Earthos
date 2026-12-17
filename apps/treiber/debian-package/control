@@ -1,0 +1,13 @@
+Package: earthos-treiber
+Version: 0.2.0
+Section: admin
+Priority: optional
+Architecture: all
+Depends: python3, pci.ids, mokutil
+Maintainer: EarthOS <theGehirnzelle@users.noreply.github.com>
+Homepage: https://github.com/theGehirnzelle/Earthos
+Description: Detects NVIDIA graphics cards and installs the matching driver
+ Command line tool of EarthOS. It looks up the graphics card, picks the
+ matching NVIDIA driver packages and explains what to do with Secure Boot.
+ .
+ Nothing is changed unless it is started with --install or --auto.

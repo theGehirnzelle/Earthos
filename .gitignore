@@ -5,6 +5,7 @@ __pycache__/
 
 # Build-Ergebnisse (liegen normalerweise in ~/distro-build, nicht im Repo)
 *.iso
+*.deb
 build.log
 
 # Editoren

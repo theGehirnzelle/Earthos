@@ -10,6 +10,7 @@ DEBIAN_VERSION="trixie"       # Debian 13 (current stable)
 BUILD_DIR="${BUILD_DIR:-$HOME/distro-build}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TEMPLATE_DIR="$SCRIPT_DIR/config"
+DRIVER_TOOL="$SCRIPT_DIR/../apps/treiber/build-deb.sh"   # builds the earthos-treiber package
 SPLASH="$SCRIPT_DIR/splash.svg"   # image in the boot menu (640x480)
 
 [ "$(id -u)" -eq 0 ] || { echo "Error: Please run this script with sudo."; exit 1; }
@@ -17,6 +18,7 @@ SPLASH="$SCRIPT_DIR/splash.svg"   # image in the boot menu (640x480)
 # Your customizations are next to this script: config/ (packages, hooks, files) and splash.svg
 [ -d "$TEMPLATE_DIR" ] || { echo "Folder $TEMPLATE_DIR is missing. Please get it from the Git repo."; exit 1; }
 [ -f "$SPLASH" ]  || { echo "File $SPLASH is missing. Please get it from the Git repo."; exit 1; }
+[ -f "$DRIVER_TOOL" ] || { echo "File $DRIVER_TOOL is missing. Please get it from the Git repo."; exit 1; }
 
 apt-get update
 apt-get install -y live-build librsvg2-bin
@@ -47,6 +49,9 @@ fi
 # Put your customizations (package list, hooks, files) on top of the default configuration
 cp -r "$TEMPLATE_DIR"/. config/
 sed -i "s/@@DISTRO_NAME@@/$DISTRO_NAME/" config/hooks/normal/0500-branding.hook.chroot
+
+# Build our own package. live-build installs every .deb from config/packages.chroot/ automatically.
+bash "$DRIVER_TOOL" config/packages.chroot
 
 # Write the build number (date and time of the build) to /etc/os-release.
 # Show it in the finished system:  grep BUILD_ID /etc/os-release
