@@ -1,0 +1,4 @@
+Welcome to your own distro!
+
+This file comes from build/config/includes.chroot/etc/skel/ in the EarthOS repository.
+Everything you put there ends up 1:1 in the finished system.

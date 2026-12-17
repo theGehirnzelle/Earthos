@@ -1,10 +1,10 @@
-# Desktop: GNOME, nur der Kern (ohne LibreOffice, Evolution, Rhythmbox usw.).
-# Achtung: Die "task-..."-Pakete (task-desktop, task-gnome-desktop, task-german-desktop)
-# ziehen über ihre Empfehlungen das komplette GNOME samt LibreOffice nach. Deshalb
-# stehen hier stattdessen die einzelnen Bausteine.
+# Desktop: GNOME core only (without LibreOffice, Evolution, Rhythmbox etc.).
+# Careful: the "task-..." packages (task-desktop, task-gnome-desktop, task-german-desktop)
+# pull in the complete GNOME including LibreOffice through their recommendations.
+# That is why the individual building blocks are listed here instead.
 gnome-core
 
-# Grundlage, die sonst task-desktop mitbringt
+# Basics that task-desktop would otherwise bring along
 xorg
 desktop-base
 cups
@@ -13,43 +13,43 @@ bluez
 fonts-noto-core
 fonts-noto-color-emoji
 
-# Deutsch als Sprache und Tastatur
+# German language and keyboard
 task-german
 hunspell-de-de
 locales
 console-setup
 keyboard-configuration
 
-# Grafischer Installer, damit man vom Live-System auf die Festplatte installieren kann
+# Graphical installer, to install from the live system onto the hard drive
 calamares-settings-debian
 
 # Hardware
 firmware-linux
-# Laptops mit zwei Grafikkarten: "Mit dedizierter Grafikkarte starten" per Rechtsklick
+# Laptops with two graphics cards: "Launch using Discrete Graphics Card" via right-click
 switcheroo-control
 
-# Online-Konten (Microsoft, Google, Nextcloud) stecken in GNOME selbst
-# (Einstellungen -> Online-Konten); das hier sorgt für Cloud-Dateien und Kalender
+# Online accounts (Microsoft, Google, Nextcloud) are built into GNOME
+# (Settings -> Online Accounts); these packages add cloud files and calendar sync
 gvfs-backends
 gnome-calendar
 
-# Programme nachinstallieren: App-Store mit Flatpak (Flathub wird per Hook eingetragen)
+# Installing apps later: app store with Flatpak (Flathub is added by a hook)
 flatpak
 gnome-software
 gnome-software-plugin-flatpak
 
-# Snap als zweite App-Quelle (Snaps erscheinen ebenfalls im App-Store)
+# Snap as a second app source (snaps also show up in the app store)
 snapd
 gnome-software-plugin-snap
 
-# Damit Videos, Musik und Spiele ohne Probleme laufen
+# So that videos, music and games just work
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-plugins-ugly
 gstreamer1.0-libav
 mesa-vulkan-drivers
 
-# Programmieren: Grundwerkzeuge (Compiler, make, git)
+# Programming: basic tools (compiler, make, git)
 build-essential
 git
 curl
@@ -58,6 +58,6 @@ curl
 firefox-esr
 firefox-esr-l10n-de
 
-# Kleine Helfer
+# Small helpers
 sudo
 htop
