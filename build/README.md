@@ -1,50 +1,50 @@
-# EarthOS bauen (live-build)
+# Building EarthOS (live-build)
 
-Ergebnis: **EarthOS**, ein schlankes bootfähiges ISO mit **GNOME-Desktop**, deutscher Sprache,
-Firefox, App-Store (Flathub) und grafischem Installer (Calamares). Du startest es in einer VM oder
-vom USB-Stick und kannst es von dort fest installieren. Updates kommen weiter von
+Result: **EarthOS**, a lean bootable ISO with the **GNOME desktop**, German as the system language,
+Firefox, an app store (Flathub) and a graphical installer (Calamares). You start it in a VM or
+from a USB stick and can install it permanently from there. Updates still come from
 Debian (`sudo apt update && sudo apt upgrade`).
 
-## Schritt für Schritt
+## Step by step
 
-1. **Bau-VM** mit Debian 13, mind. 4 GB RAM und 25 GB freiem Platz. Das Skript muss auf **Debian** laufen, nicht auf Ubuntu.
-2. Repo holen bzw. aktualisieren:
+1. **Build VM** with Debian 13, at least 4 GB RAM and 25 GB of free space. The script must run on **Debian**, not on Ubuntu.
+2. Get or update the repo:
    ```bash
-   git clone https://github.com/theGehirnzelle/Earthos.git   # beim ersten Mal
-   cd Earthos && git pull                                    # danach
+   git clone https://github.com/theGehirnzelle/Earthos.git   # the first time
+   cd Earthos && git pull                                    # after that
    ```
-3. Bauen:
+3. Build:
    ```bash
    cd Earthos/build
    sudo ./build.sh
    ```
-   Dauert je nach Internet 20 bis 60 Minuten. Das ISO liegt danach in `/root/distro-build/`,
-   die Build-Nummer steht am Ende der Ausgabe.
-4. Testen: ISO in VirtualBox als CD einlegen (Linux, Debian 64-bit, 4 GB RAM, 128 MB Grafikspeicher).
-   Im System zeigt `grep BUILD_ID /etc/os-release`, welcher Build läuft.
-5. Auf USB-Stick (fürs echte Gerät): `sudo dd if=DATEI.iso of=/dev/sdX bs=4M status=progress`
-   (**sdX genau prüfen**, das Ziel wird komplett überschrieben).
+   Takes 20 to 60 minutes depending on your internet connection. The ISO is then located in
+   `/root/distro-build/`, and the build number is printed just before the actual build starts.
+4. Test: insert the ISO as a CD in VirtualBox (Linux, Debian 64-bit, 4 GB RAM, 128 MB video memory).
+   Inside the system, `grep BUILD_ID /etc/os-release` shows which build is running.
+5. Write to a USB stick (for a real device): `sudo dd if=FILE.iso of=/dev/sdX bs=4M status=progress`
+   (**check sdX carefully**, the target will be completely overwritten).
 
-## Was wo steckt (hier lernst du am meisten)
+## What is where (this is where you learn the most)
 
-| Datei | Wirkung |
+| File | Effect |
 |---|---|
-| `config/package-lists/desktop.list.chroot` | Welche Debian-Pakete ins System kommen. Zeile rein, neu bauen, fertig. |
-| `config/hooks/normal/*.hook.chroot` | Shell-Skripte, die beim Bauen **im** neuen System laufen (hier: Name in `/etc/os-release`). |
-| `config/includes.chroot/` | Dateien, die 1:1 ins System kopiert werden. `etc/skel/` = Vorlage für jeden neuen Benutzer. |
-| `splash.svg` | Das Bild im Boot-Menü (640x480). Mit Inkscape bearbeiten oder durch ein eigenes SVG ersetzen. |
-| `build.sh` | Ruft `lb config` (Grundeinstellungen) und `lb build` auf. |
+| `config/package-lists/desktop.list.chroot` | Which Debian packages go into the system. Add a line, rebuild, done. |
+| `config/hooks/normal/*.hook.chroot` | Shell scripts that run **inside** the new system during the build (here: the name in `/etc/os-release`). |
+| `config/includes.chroot/` | Files that are copied 1:1 into the system. `etc/skel/` = template for every new user. |
+| `splash.svg` | The image in the boot menu (640x480). Edit it with Inkscape or replace it with your own SVG. |
+| `build.sh` | Calls `lb config` (basic settings) and `lb build`. |
 
-Nach dem ersten Build lohnt ein Blick in `~/distro-build/config/`: Dort siehst du alle
-Einstellungen, die `lb config` erzeugt hat.
+After the first build, it is worth looking into `/root/distro-build/config/`: there you can see all
+the settings that `lb config` generated.
 
-## Ideen für die nächsten Runden
-- GNOME-Voreinstellungen (Hintergrund, Theme, Dock) über dconf-Dateien in `includes.chroot/etc/dconf/`
-- Eigene Einstellungs-App (Python + GTK4/libadwaita) als eigenes Paket
-- Eigenes Plymouth-Theme (Bild beim Starten und Herunterfahren)
-- Eigene Pakete mit `dpkg-deb` bauen und in `config/packages.chroot/` legen
-- Eigenes Paket-Repository (dann wird es richtig „Distro")
+## Ideas for the next rounds
+- GNOME defaults (wallpaper, theme, dock) via dconf files in `includes.chroot/etc/dconf/`
+- A custom settings app (Python + GTK4/libadwaita) as its own package
+- A custom Plymouth theme (image shown during startup and shutdown)
+- Build custom packages with `dpkg-deb` and put them in `config/packages.chroot/`
+- A custom package repository (that's when it really becomes a “distro”)
 
-## Wenn etwas schiefgeht
-- Fehler steht am Ende von `~/distro-build/build.log`.
-- Komplett neu anfangen: `cd ~/distro-build && sudo lb clean --purge`, dann `build.sh` erneut.
+## If something goes wrong
+- The error is at the end of `/root/distro-build/build.log`.
+- To start over completely: `sudo sh -c 'cd /root/distro-build && lb clean --purge'`, then run `build.sh` again.

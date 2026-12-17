@@ -1,11 +1,11 @@
 #!/bin/sh
-# Läuft beim Bauen IM neuen System und bereitet es für Programme vor,
-# die nicht vorinstalliert sind, aber problemlos laufen sollen.
+# Runs INSIDE the new system during the build and prepares it for programs
+# that are not preinstalled but should run without problems.
 set -e
 
-# 32-Bit-Unterstützung, damit Steam und Windows-Spiele (Wine/Proton) laufen
+# 32-bit support so that Steam and Windows games (Wine/Proton) work
 dpkg --add-architecture i386
 
-# Flathub als App-Quelle: Discord, Spotify, VS Code, Steam usw. im App-Store
+# Flathub as an app source: Discord, Spotify, VS Code, Steam etc. in the app store
 flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
-  || echo "WARNUNG: Flathub konnte nicht eingetragen werden"
+  || echo "WARNING: Flathub could not be added"
