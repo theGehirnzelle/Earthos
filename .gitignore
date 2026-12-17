@@ -3,7 +3,7 @@
 __pycache__/
 *.pyc
 
-# Build-Ergebnisse (liegen normalerweise in ~/distro-build, nicht im Repo)
+# Build results (normally in ~/distro-build, not in the repo)
 *.iso
 *.deb
 build.log

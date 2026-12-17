@@ -31,7 +31,7 @@ MOK_KEY = "/var/lib/dkms/mok.pub"       # Debian signs self-built drivers with t
 NVIDIA = "10de"
 TEST_DEVICE = "1f08"  # GeForce RTX 2060
 
-# First letters of the chip name -> driver type (ANLEITUNG.md, step 4b)
+# First letters of the chip name -> driver type (GUIDE.md, step 4b)
 DRIVER_TYPES = {
     "open": ["TU", "GA", "GH", "AD", "GB"],                   # Turing to Blackwell
     "proprietary": ["GM", "GP", "GV"],                        # Maxwell, Pascal, Volta

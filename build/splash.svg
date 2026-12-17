@@ -11,7 +11,7 @@
     <clipPath id="kugel"><circle cx="190" cy="125" r="62"/></clipPath>
   </defs>
 
-  <!-- Hintergrund mit ein paar Sternen -->
+  <!-- Background with a few stars -->
   <rect width="640" height="480" fill="url(#himmel)"/>
   <g fill="#ffffff" opacity="0.6">
     <circle cx="40" cy="40" r="1"/><circle cx="120" cy="210" r="0.8"/>
@@ -21,7 +21,7 @@
     <circle cx="610" cy="420" r="1"/><circle cx="30" cy="400" r="0.8"/>
   </g>
 
-  <!-- Erdkugel -->
+  <!-- Globe -->
   <circle cx="190" cy="125" r="68" fill="#5cc8ff" opacity="0.15"/>
   <circle cx="190" cy="125" r="62" fill="url(#meer)"/>
   <g clip-path="url(#kugel)" fill="#4caf50">
@@ -32,5 +32,5 @@
 
   <!-- Name -->
   <text x="280" y="128" font-family="DejaVu Sans, sans-serif" font-size="54" font-weight="bold" fill="#ffffff">EarthOS</text>
-  <text x="283" y="160" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#8fbfe6">basiert auf Debian 13</text>
+  <text x="283" y="160" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#8fbfe6">based on Debian 13</text>
 </svg>
