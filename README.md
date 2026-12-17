@@ -10,6 +10,7 @@ It ships lean but is ready for anything: an app store with Flathub and Snap,
 |---|---|
 | [`build/`](build/) | Everything needed to build the EarthOS ISO (`build.sh`, package list, hooks, boot image) |
 | [`apps/treiber/`](apps/treiber/) | EarthOS driver tool (“Treiber” is German for “driver”): detects NVIDIA graphics cards and installs the matching driver |
+| [`apt-repo/`](apt-repo/) | EarthOS package repository: delivers updates of EarthOS's own packages to installed systems |
 
 ## Building the ISO
 
@@ -22,6 +23,12 @@ sudo ./build.sh
 ```
 
 The finished ISO is then located in `/root/distro-build/`. For more details, see [`build/README.md`](build/README.md).
+
+## Updates for EarthOS's own packages
+
+Changes to `apps/` that land on `main` are published automatically to the EarthOS package
+repository at https://thegehirnzelle.github.io/Earthos/, and installed systems get them with
+`sudo apt update && sudo apt upgrade`. Setup and details: [`apt-repo/README.md`](apt-repo/README.md).
 
 ## Working with the repo
 
