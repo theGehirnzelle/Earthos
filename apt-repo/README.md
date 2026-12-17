@@ -51,6 +51,10 @@ gpg --armor --export-secret-keys "EarthOS Archive Signing Key" > ~/earthos-priva
 
 Commit and push the public key (`earthos-archive-keyring.asc`).
 
+If the public key file ends up empty or missing, don't worry: once the secret from step 2
+is set, the workflow run on `main` stops with an error and prints the matching public key
+in its log (step "Build repository"). Copy it from there into the file.
+
 ### 2. Store the private key as a GitHub secret
 
 GitHub → repository **Settings → Secrets and variables → Actions → New repository secret**:

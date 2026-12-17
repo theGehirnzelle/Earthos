@@ -24,9 +24,33 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KEYRING="$REPO_ROOT/build/config/includes.chroot/usr/share/keyrings/earthos-archive-keyring.asc"
 SOURCES="$REPO_ROOT/build/config/includes.chroot/usr/share/earthos/earthos.sources"
 
-if [ "${SIGN:-0}" = "1" ] && [ ! -f "$KEYRING" ]; then
-  echo "ERROR: public key missing: $KEYRING (see apt-repo/README.md)"
+# Stops with an error and prints the public key that belongs to the imported signing key,
+# so it can be committed to the repo. A public key is meant to be public, so this is safe.
+stop_with_public_key() {
+  echo "ERROR: $1"
+  local secret_fpr
+  secret_fpr="$(gpg --batch --list-secret-keys --with-colons 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}' || true)"
+  if [ -z "$secret_fpr" ]; then
+    echo "No signing key is imported either (see apt-repo/README.md)."
+    exit 1
+  fi
+  echo "This is the public key of the signing key ($secret_fpr)."
+  echo "Save everything from BEGIN to END as"
+  echo "  build/config/includes.chroot/usr/share/keyrings/earthos-archive-keyring.asc"
+  echo "and commit it:"
+  echo
+  gpg --batch --armor --export-options export-minimal --export "$secret_fpr"
   exit 1
+}
+
+if [ "${SIGN:-0}" = "1" ]; then
+  # Sign only with the key that belongs to the public key in the repo. If the secret
+  # key is a different one, apt on EarthOS would reject every update.
+  [ -s "$KEYRING" ] || stop_with_public_key "public key missing or empty: $KEYRING"
+  FINGERPRINT="$(gpg --show-keys --with-colons "$KEYRING" 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}' || true)"
+  [ -n "$FINGERPRINT" ] || stop_with_public_key "no valid public key in $KEYRING"
+  gpg --batch --list-secret-keys "$FINGERPRINT" >/dev/null 2>&1 \
+    || stop_with_public_key "the signing key does not match $KEYRING (fingerprint $FINGERPRINT)"
 fi
 ls "$DEB_DIR"/*.deb >/dev/null 2>&1 || { echo "ERROR: no .deb files in $DEB_DIR"; exit 1; }
 
@@ -62,13 +86,7 @@ apt-ftparchive \
 mv Release.tmp "dists/$SUITE/Release"
 
 if [ "${SIGN:-0}" = "1" ]; then
-  # Sign only with the key that belongs to the public key in the repo. If the secret
-  # key is a different one, apt on EarthOS would reject every update.
-  FINGERPRINT="$(gpg --show-keys --with-colons "$KEYRING" | awk -F: '$1 == "fpr" {print $10; exit}')"
-  if ! gpg --batch --list-secret-keys "$FINGERPRINT" >/dev/null 2>&1; then
-    echo "ERROR: the signing key does not match $KEYRING (fingerprint $FINGERPRINT)"
-    exit 1
-  fi
+  # $FINGERPRINT was checked at the top.
   gpg --batch --yes --local-user "$FINGERPRINT" --clearsign \
       -o "dists/$SUITE/InRelease" "dists/$SUITE/Release"
   gpg --batch --yes --local-user "$FINGERPRINT" --armor --detach-sign \
@@ -79,7 +97,7 @@ else
 fi
 
 # Extras for setting the repository up by hand, and a small start page.
-if [ -f "$KEYRING" ]; then
+if [ -s "$KEYRING" ]; then
   cp "$KEYRING" earthos-archive-keyring.asc
 else
   echo "WARNING: public key missing: $KEYRING (see apt-repo/README.md)"
