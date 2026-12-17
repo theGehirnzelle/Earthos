@@ -1,16 +1,16 @@
 #!/bin/sh
-# Läuft beim Bauen IM neuen System (chroot) und gibt ihm einen eigenen Namen.
+# Runs INSIDE the new system (chroot) during the build and gives it its own name.
 set -e
 
-NAME="@@DISTRO_NAME@@"   # wird von build.sh ersetzt
+NAME="@@DISTRO_NAME@@"   # replaced by build.sh
 
-# os-release ist die Datei, aus der Programme den Namen des Systems lesen.
-# ID bleibt "debian", damit Programme und Installationsskripte dein System
-# weiterhin als Debian erkennen und richtig funktionieren.
+# os-release is the file programs read the system name from.
+# ID stays "debian" so that programs and install scripts still recognize
+# your system as Debian and work correctly.
 rm -f /etc/os-release
-sed -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"$NAME (basiert auf Debian 13)\"/" \
+sed -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"$NAME (based on Debian 13)\"/" \
     -e "s/^NAME=.*/NAME=\"$NAME\"/" \
     /usr/lib/os-release > /etc/os-release
 
-# Begrüßung auf der Text-Konsole
+# Greeting on the text console
 printf '%s \\n \\l\n\n' "$NAME" > /etc/issue

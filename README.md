@@ -1,19 +1,19 @@
 # EarthOS
 
-Eine eigene Linux-Distribution auf Basis von **Debian 13 „trixie“** mit **GNOME**.
-Schlank ausgeliefert, aber bereit für alles: App-Store mit Flathub und Snap,
-32-Bit-Unterstützung für Spiele, Codecs, Online-Konten (Microsoft, Google, Nextcloud).
+A custom Linux distribution based on **Debian 13 “trixie”** with **GNOME**.
+It ships lean but is ready for anything: an app store with Flathub and Snap,
+32-bit support for games, codecs, and online accounts (Microsoft, Google, Nextcloud).
 
-## Aufbau
+## Structure
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| [`build/`](build/) | Alles, um das EarthOS-ISO zu bauen (`build.sh`, Paketliste, Hooks, Boot-Bild) |
-| [`apps/treiber/`](apps/treiber/) | EarthOS Treiber: erkennt NVIDIA-Grafikkarten und installiert den passenden Treiber |
+| [`build/`](build/) | Everything needed to build the EarthOS ISO (`build.sh`, package list, hooks, boot image) |
+| [`apps/treiber/`](apps/treiber/) | EarthOS driver tool (“Treiber” is German for “driver”): detects NVIDIA graphics cards and installs the matching driver |
 
-## ISO bauen
+## Building the ISO
 
-Auf einem **Debian-13-System** (z. B. einer VM):
+On a **Debian 13 system** (e.g. a VM):
 
 ```bash
 git clone https://github.com/theGehirnzelle/Earthos.git
@@ -21,13 +21,13 @@ cd Earthos/build
 sudo ./build.sh
 ```
 
-Das fertige ISO liegt danach in `/root/distro-build/`. Mehr dazu in [`build/README.md`](build/README.md).
+The finished ISO is then located in `/root/distro-build/`. For more details, see [`build/README.md`](build/README.md).
 
-## Arbeiten mit dem Repo
+## Working with the repo
 
 ```bash
-git pull                      # neuesten Stand holen (z. B. in der VM)
-git add .                     # Änderungen vormerken
-git commit -m "Was ich geändert habe"
-git push                      # hochladen
+git pull                      # get the latest version (e.g. in the VM)
+git add .                     # stage your changes
+git commit -m "What I changed"
+git push                      # upload
 ```

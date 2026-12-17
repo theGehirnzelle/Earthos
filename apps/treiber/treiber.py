@@ -1,12 +1,12 @@
-"""EarthOS Treiber: erkennt NVIDIA-Grafikkarten und installiert den passenden Treiber.
+"""EarthOS driver tool: detects NVIDIA graphics cards and installs the matching driver.
 
-Aufruf:
-    python3 treiber.py                         nur anzeigen, es wird nichts verändert
-    sudo python3 treiber.py --installieren     Treiber wirklich installieren
+Usage:
+    python3 treiber.py                         only show the result, changes nothing
+    sudo python3 treiber.py --install          really install the driver
 
-Testmodus (für Rechner ohne NVIDIA-Karte, installiert nie etwas):
-    EARTHOS_TEST_NVIDIA=1 python3 treiber.py       tut so, als wäre eine RTX 2060 eingebaut
-    EARTHOS_TEST_NVIDIA=1b80 python3 treiber.py    andere Karte über ihre Geräte-ID (GTX 1080)
+Test mode (for computers without an NVIDIA card, never installs anything):
+    EARTHOS_TEST_NVIDIA=1 python3 treiber.py       pretends an RTX 2060 is built in
+    EARTHOS_TEST_NVIDIA=1b80 python3 treiber.py    another card by its device ID (GTX 1080)
 """
 
 import os
@@ -15,211 +15,217 @@ import subprocess
 import sys
 from pathlib import Path
 
-PCI_GERAETE = Path("/sys/bus/pci/devices")
+PCI_DEVICES = Path("/sys/bus/pci/devices")
 PCI_IDS = [Path("/usr/share/hwdata/pci.ids"), Path("/usr/share/misc/pci.ids")]
 OS_RELEASE = Path("/etc/os-release")
 
 NVIDIA = "10de"
-TEST_GERAET = "1f08"  # GeForce RTX 2060
+TEST_DEVICE = "1f08"  # GeForce RTX 2060
 
-# Anfangsbuchstaben des Chips -> Treiberart (ANLEITUNG.md, Schritt 4b)
-TREIBERARTEN = {
-    "offen": ["TU", "GA", "GH", "AD", "GB"],                  # Turing bis Blackwell
-    "proprietaer": ["GM", "GP", "GV"],                        # Maxwell, Pascal, Volta
-    "keiner": ["GK", "GF", "GT", "G", "C", "NV", "MCP"],      # zu alt, bei nouveau bleiben
+# First letters of the chip name -> driver type (ANLEITUNG.md, step 4b)
+DRIVER_TYPES = {
+    "open": ["TU", "GA", "GH", "AD", "GB"],                   # Turing to Blackwell
+    "proprietary": ["GM", "GP", "GV"],                        # Maxwell, Pascal, Volta
+    "none": ["GK", "GF", "GT", "G", "C", "NV", "MCP"],        # too old, stay on nouveau
 }
 
-# Pro Distro ein Rezept. Entweder mit Befehlen und Paketen oder nur mit einem Hinweis.
-REZEPTE = {
+# One recipe per distro. Either with commands and packages or with just a hint.
+RECIPES = {
     "debian": {
-        "vorbereiten": ["apt-get", "update"],
-        "befehl": ["apt-get", "install", "-y"],
-        "offen": ["nvidia-open-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
-        "proprietaer": ["nvidia-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
-        # Debian 13 liefert Treiber 550. Die RTX 50 (Blackwell) braucht mindestens 570.
-        "zu_neu": ["GB"],
+        "prepare": ["apt-get", "update"],
+        "command": ["apt-get", "install", "-y"],
+        "open": ["nvidia-open-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
+        "proprietary": ["nvidia-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
+        # Debian 13 ships driver 550. The RTX 50 series (Blackwell) needs at least 570.
+        "too_new": ["GB"],
     },
-    # Eigener Eintrag, weil Ubuntu zwar ID_LIKE=debian hat, die Pakete aber anders heißen.
-    "ubuntu": {"hinweis": "Bitte 'sudo ubuntu-drivers install' benutzen."},
-    "fedora": {"hinweis": "Bitte RPM Fusion einrichten und dort 'akmod-nvidia' installieren."},
-    "arch": {"hinweis": "Bitte den passenden Treiber nach dem Arch-Wiki (Seite NVIDIA) installieren."},
+    # Separate entry because Ubuntu has ID_LIKE=debian but uses different package names.
+    "ubuntu": {"hint": "Please use 'sudo ubuntu-drivers install'."},
+    "fedora": {"hint": "Please set up RPM Fusion and install 'akmod-nvidia' from there."},
+    "arch": {"hint": "Please install the matching driver as described in the Arch Wiki (NVIDIA page)."},
 }
 
 
-class Treiberskript():
-    """Bündelt alle Schritte vom Erkennen der Karte bis zur Installation."""
+class Driverscript():
+    """Bundles all steps from detecting the card to installing the driver."""
 
     def __init__(self):
-        """Merkt sich, ob der Testmodus an ist (Umgebungsvariable EARTHOS_TEST_NVIDIA)."""
+        """Reads the environment variable EARTHOS_TEST_NVIDIA, which turns on test mode.
+
+        The variable is not set anywhere in this file. It is set in the terminal,
+        in front of the command: EARTHOS_TEST_NVIDIA=1 python3 treiber.py
+        Without it, self.test is an empty string and test mode is off.
+        """
         self.test = os.environ.get("EARTHOS_TEST_NVIDIA", "").strip().lower()
         if self.test == "0":
             self.test = ""
 
     def find_graphicscard(self):
-        """Sucht alle Grafikkarten und gibt sie als Liste von Dictionaries zurück.
+        """Finds all graphics cards and returns them as a list of dictionaries.
 
-        Jede Karte hat: adresse, hersteller, geraet (beide IDs ohne "0x") und
-        treiber (None, wenn gerade keiner läuft). Im Testmodus kommt eine
-        erfundene NVIDIA-Karte dazu.
+        Each card has: address, vendor, device (both IDs without "0x") and
+        driver (None if no driver is active). In test mode a made-up NVIDIA
+        card is added.
         """
         gpulist = []
-        for device in sorted(PCI_GERAETE.iterdir()):
-            # Klasse 0x03... bedeutet Grafikkarte, alles andere überspringen.
-            if not self.lies(device / "class").startswith("0x03"):
+        for device in sorted(PCI_DEVICES.iterdir()):
+            # Class 0x03... means graphics card, skip everything else.
+            if not self.read(device / "class").startswith("0x03"):
                 continue
             driver = device / "driver"
             gpulist.append({
-                "adresse": device.name,
-                "hersteller": self.lies(device / "vendor").removeprefix("0x"),
-                "geraet": self.lies(device / "device").removeprefix("0x"),
-                "treiber": driver.resolve().name if driver.exists() else None,
+                "address": device.name,
+                "vendor": self.read(device / "vendor").removeprefix("0x"),
+                "device": self.read(device / "device").removeprefix("0x"),
+                "driver": driver.resolve().name if driver.exists() else None,
             })
         if self.test:
             gpulist.append({
-                "adresse": "TESTKARTE",
-                "hersteller": NVIDIA,
-                "geraet": TEST_GERAET if self.test == "1" else self.test.removeprefix("0x"),
-                "treiber": "nouveau",
+                "address": "TEST CARD",
+                "vendor": NVIDIA,
+                "device": TEST_DEVICE if self.test == "1" else self.test.removeprefix("0x"),
+                "driver": "nouveau",
             })
         return gpulist
 
-    def lies(self, datei):
-        """Liest eine Datei ohne den Zeilenumbruch am Ende ("0x10de\\n" -> "0x10de")."""
-        return datei.read_text().strip()
+    def read(self, file):
+        """Reads a file without the line break at the end ("0x10de\\n" -> "0x10de")."""
+        return file.read_text().strip()
 
     def find_chip(self, gpu):
-        """Schlägt den Namen der Karte in pci.ids nach, z. B. "TU106 [GeForce RTX 2060]".
+        """Looks up the name of the card in pci.ids, e.g. "TU106 [GeForce RTX 2060]".
 
-        Aufbau der Datei: Hersteller stehen ohne Einrückung, ihre Geräte
-        darunter mit einem Tab. Gibt None zurück, wenn nichts gefunden wird.
+        Structure of the file: vendors are not indented, their devices follow
+        below with one tab. Returns None if nothing is found.
         """
-        pci = next((pfad for pfad in PCI_IDS if pfad.exists()), None)
+        pci = next((path for path in PCI_IDS if path.exists()), None)
         if pci is None:
             return None
-        richtiger_hersteller = False
-        with pci.open(encoding="utf-8", errors="replace") as zeilen:
-            for zeile in zeilen:
-                if zeile.startswith("#") or not zeile.strip():
+        correct_vendor = False
+        with pci.open(encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                if line.startswith("#") or not line.strip():
                     continue
-                if not zeile.startswith("\t"):
-                    # Neuer Hersteller: Nur in seinem Abschnitt gelten die Geräte-IDs.
-                    richtiger_hersteller = zeile.startswith(gpu["hersteller"] + " ")
-                elif richtiger_hersteller and zeile.startswith("\t" + gpu["geraet"] + " "):
-                    return zeile.strip().split(maxsplit=1)[1]
+                if not line.startswith("\t"):
+                    # New vendor: the device IDs are only valid inside its section.
+                    correct_vendor = line.startswith(gpu["vendor"] + " ")
+                elif correct_vendor and line.startswith("\t" + gpu["device"] + " "):
+                    return line.strip().split(maxsplit=1)[1]
         return None
 
-    def find_familie(self, chip):
-        """Gibt die Buchstaben am Anfang des Chip-Namens zurück ("TU106 ..." -> "TU")."""
-        treffer = re.match(r"([A-Z]+)\d", chip or "")
-        return treffer.group(1) if treffer else None
+    def find_family(self, chip):
+        """Returns the letters at the start of the chip name ("TU106 ..." -> "TU")."""
+        match = re.match(r"([A-Z]+)\d", chip or "")
+        return match.group(1) if match else None
 
-    def find_nvidia_driver(self, familie):
-        """Bestimmt die Treiberart: "offen", "proprietaer", "keiner" oder None (unbekannt)."""
-        for art, familien in TREIBERARTEN.items():
-            if familie in familien:
-                return art
+    def find_nvidia_driver(self, family):
+        """Determines the driver type: "open", "proprietary", "none" or None (unknown)."""
+        for driver_type, families in DRIVER_TYPES.items():
+            if family in families:
+                return driver_type
         return None
 
     def find_distro(self):
-        """Gibt den Namen des passenden Rezepts zurück, z. B. "debian", sonst None.
+        """Returns the name of the matching recipe, e.g. "debian", otherwise None.
 
-        Prüft in /etc/os-release erst ID und dann die Verwandten aus ID_LIKE.
+        Checks ID in /etc/os-release first, then the related distros in ID_LIKE.
         """
-        werte = {}
-        for zeile in OS_RELEASE.read_text().splitlines():
-            name, gleich, wert = zeile.partition("=")
-            if gleich:
-                werte[name] = wert.strip("\"'")
-        for distro in [werte.get("ID", ""), *werte.get("ID_LIKE", "").split()]:
-            if distro in REZEPTE:
+        values = {}
+        for line in OS_RELEASE.read_text().splitlines():
+            name, separator, value = line.partition("=")
+            if separator:
+                values[name] = value.strip("\"'")
+        for distro in [values.get("ID", ""), *values.get("ID_LIKE", "").split()]:
+            if distro in RECIPES:
                 return distro
         return None
 
-    def install_nvidia_driver(self, rezept, pakete):
-        """Führt die Befehle aus dem Rezept aus. Gibt True zurück, wenn alles geklappt hat."""
+    def install_nvidia_driver(self, recipe, packages):
+        """Runs the commands from the recipe. Returns True if everything worked."""
         if os.geteuid() != 0:
-            print("Fehler: Zum Installieren bitte mit sudo starten.")
+            print("Error: Please run with sudo to install.")
             return False
-        # Im Hintergrund kann niemand Rückfragen beantworten, also apt keine stellen lassen.
-        umgebung = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-        for befehl in [rezept["vorbereiten"], rezept["befehl"] + pakete]:
-            print("Starte:", " ".join(befehl))
-            if subprocess.run(befehl, env=umgebung).returncode != 0:
-                print("Fehler: Der Befehl hat nicht geklappt.")
+        # Nobody can answer questions in the background, so tell apt not to ask any.
+        environment = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+        for command in [recipe["prepare"], recipe["command"] + packages]:
+            print("Running:", " ".join(command))
+            if subprocess.run(command, env=environment).returncode != 0:
+                print("Error: The command failed.")
                 return False
-        print("Fertig. Bitte den Rechner neu starten.")
-        print("Bei aktivem Secure Boot muss dabei eventuell ein Schlüssel bestätigt werden.")
+        print("Done. Please restart the computer.")
+        print("If Secure Boot is enabled, you may have to confirm a key during the restart.")
         return True
 
-    def start(self, installieren=False):
-        """Führt alle Schritte nacheinander aus. Gibt False zurück, wenn etwas schiefging."""
+    def start(self, install=False):
+        """Runs all steps one after another. Returns False if something went wrong."""
         if self.test:
-            print("TESTMODUS: Es wird nichts installiert.")
+            print("TEST MODE: Nothing will be installed.")
 
-        # Schritt 1: Alle Karten anzeigen und die NVIDIA-Karten ohne NVIDIA-Treiber merken.
-        offene_karten = []
+        # Step 1: Show all cards and remember the NVIDIA cards without the NVIDIA driver.
+        pending_cards = []
         for gpu in self.find_graphicscard():
             gpu["chip"] = self.find_chip(gpu)
-            print(f"Grafikkarte {gpu['adresse']}: {gpu['chip'] or 'unbekannt'} "
-                  f"({gpu['hersteller']}:{gpu['geraet']}), Treiber: {gpu['treiber'] or 'keiner'}")
-            if gpu["hersteller"] != NVIDIA:
+            print(f"Graphics card {gpu['address']}: {gpu['chip'] or 'unknown'} "
+                  f"({gpu['vendor']}:{gpu['device']}), driver: {gpu['driver'] or 'none'}")
+            if gpu["vendor"] != NVIDIA:
                 continue
-            if gpu["treiber"] == "nvidia":
-                print("  Der NVIDIA-Treiber ist bereits aktiv.")
-            elif gpu["treiber"] in (None, "nouveau"):
-                offene_karten.append(gpu)
+            if gpu["driver"] == "nvidia":
+                print("  The NVIDIA driver is already active.")
+            elif gpu["driver"] in (None, "nouveau"):
+                pending_cards.append(gpu)
             else:
-                # Zum Beispiel vfio-pci, wenn die Karte an eine VM durchgereicht wird.
-                print("  Ein anderer Treiber benutzt die Karte, sie bleibt unverändert.")
-        if not offene_karten:
-            print("Alles bestens, kein zusätzlicher Treiber nötig.")
+                # For example vfio-pci, when the card is passed through to a VM.
+                print("  Another driver is using the card, it stays unchanged.")
+        if not pending_cards:
+            print("All good, no additional driver needed.")
             return True
 
-        # Schritt 2: Das Rezept für diese Distro holen.
+        # Step 2: Get the recipe for this distro.
         distro = self.find_distro()
         if distro is None:
-            print("Diese Distribution wird nicht unterstützt.")
+            print("This distribution is not supported.")
             return False
-        rezept = REZEPTE[distro]
+        recipe = RECIPES[distro]
         print("Distribution:", distro)
 
-        # Schritt 3: Für jede Karte die Treiberart bestimmen.
-        arten = set()
-        for gpu in offene_karten:
-            familie = self.find_familie(gpu["chip"])
-            art = self.find_nvidia_driver(familie)
-            print(f"Treiberart für {gpu['adresse']}: {art or 'unbekannt'}")
-            if art is None:
-                print("  Chip nicht erkannt, es wird nichts installiert.")
+        # Step 3: Determine the driver type for each card.
+        needed_types = set()
+        for gpu in pending_cards:
+            family = self.find_family(gpu["chip"])
+            driver_type = self.find_nvidia_driver(family)
+            print(f"Driver type for {gpu['address']}: {driver_type or 'unknown'}")
+            if driver_type is None:
+                print("  Chip not recognized, nothing will be installed.")
                 return False
-            if art == "keiner":
-                print("  Die Karte ist zu alt für aktuelle Treiber und bleibt bei nouveau.")
-            elif familie in rezept.get("zu_neu", []):
-                print("  Die Karte ist zu neu für den Treiber dieser Distribution.")
+            if driver_type == "none":
+                print("  The card is too old for current drivers and stays on nouveau.")
+            elif family in recipe.get("too_new", []):
+                print("  The card is too new for this distribution's driver.")
                 return False
             else:
-                arten.add(art)
-        if not arten:
+                needed_types.add(driver_type)
+        if not needed_types:
             return True
-        if "hinweis" in rezept:
-            print(rezept["hinweis"])
-            return True
-
-        # Schritt 4: Pakete wählen. Es kann nur eine Treiberart installiert sein. Bei
-        # gemischten Karten passt "proprietaer", das kann Maxwell bis Ada.
-        pakete = rezept["proprietaer" if "proprietaer" in arten else "offen"]
-        if self.test or not installieren:
-            print("Würde ausführen:", " ".join(rezept["befehl"] + pakete))
+        if "hint" in recipe:
+            print(recipe["hint"])
             return True
 
-        # Schritt 5: Wirklich installieren.
-        return self.install_nvidia_driver(rezept, pakete)
+        # Step 4: Choose the packages. Only one driver type can be installed at a time.
+        # For mixed cards "proprietary" fits, it supports Maxwell to Ada.
+        packages = recipe["proprietary" if "proprietary" in needed_types else "open"]
+        if self.test or not install:
+            print("Would run:", " ".join(recipe["command"] + packages))
+            return True
+
+        # Step 5: Really install.
+        return self.install_nvidia_driver(recipe, packages)
 
 
 if __name__ == "__main__":
-    argumente = sys.argv[1:]
-    if argumente not in ([], ["--installieren"]):
+    arguments = sys.argv[1:]
+    if arguments not in ([], ["--install"]):
         sys.exit(__doc__)
-    erfolg = Treiberskript().start(installieren=bool(argumente))
-    # 0 = alles gut, 1 = Fehler. So können andere Programme das Ergebnis prüfen.
-    sys.exit(0 if erfolg else 1)
+    # Driverscript() automatically calls __init__, which checks for test mode.
+    success = Driverscript().start(install=bool(arguments))
+    # 0 = all good, 1 = error. This lets other programs check the result.
+    sys.exit(0 if success else 1)
