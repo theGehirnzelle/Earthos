@@ -1,8 +1,14 @@
+#!/usr/bin/python3
 """EarthOS driver tool: detects NVIDIA graphics cards and installs the matching driver.
 
 Usage:
     python3 treiber.py                         only show the result, changes nothing
     sudo python3 treiber.py --install          really install the driver
+    sudo python3 treiber.py --auto             for the EarthOS installer: like --install, but
+                                               only if Secure Boot is off, undone on failure
+    python3 treiber.py --notice                one short hint if a driver is missing, else silent
+
+On EarthOS it is installed as a command: use "earthos-treiber" instead of "python3 treiber.py".
 
 Test mode (for computers without an NVIDIA card, never installs anything):
     EARTHOS_TEST_NVIDIA=1 python3 treiber.py       pretends an RTX 2060 is built in
@@ -19,6 +25,7 @@ PCI_DEVICES = Path("/sys/bus/pci/devices")
 PCI_IDS = [Path("/usr/share/hwdata/pci.ids"), Path("/usr/share/misc/pci.ids")]
 OS_RELEASE = Path("/etc/os-release")
 EFI_FOLDER = Path("/sys/firmware/efi")  # only exists if the computer was started via UEFI
+KERNEL_MODULES = Path("/lib/modules")
 MOK_KEY = "/var/lib/dkms/mok.pub"       # Debian signs self-built drivers with this key
 
 NVIDIA = "10de"
@@ -36,8 +43,12 @@ RECIPES = {
     "debian": {
         "prepare": ["apt-get", "update"],
         "command": ["apt-get", "install", "-y"],
-        "open": ["nvidia-open-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
-        "proprietary": ["nvidia-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-headers-amd64"],
+        # linux-image and linux-headers together, so that the kernel and its headers match.
+        # Otherwise the driver cannot be built for the kernel.
+        "open": ["nvidia-open-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-image-amd64",
+                 "linux-headers-amd64"],
+        "proprietary": ["nvidia-kernel-dkms", "nvidia-driver", "firmware-misc-nonfree", "linux-image-amd64",
+                        "linux-headers-amd64"],
         # Debian 13 ships driver 550. The RTX 50 series (Blackwell) needs at least 570.
         "too_new": ["GB"],
     },
@@ -154,6 +165,9 @@ class Driverscript():
             if subprocess.run(command, env=environment).returncode != 0:
                 print("Error: The command failed.")
                 return False
+        if not self.driver_built():
+            print("Error: The packages are installed, but the driver was not built.")
+            return False
         print("Done. The driver is installed.")
         # Only skip the key step if Secure Boot is definitely off (None = unknown).
         if self.secureboot_status() is not False:
@@ -162,8 +176,47 @@ class Driverscript():
         print("Then restart the computer: sudo systemctl reboot")
         return True
 
-    def start(self, install=False):
-        """Runs all steps one after another. Returns False if something went wrong."""
+    def driver_built(self):
+        """Returns True if an NVIDIA driver was built for one of the installed kernels."""
+        return any(KERNEL_MODULES.glob("*/updates/dkms/nvidia*.ko*"))
+
+    def remove_nvidia_driver(self, packages):
+        """Removes a half-installed driver, so that the computer keeps using nouveau.
+
+        The NVIDIA packages switch nouveau off. If the new driver does not work
+        either, the screen could stay black after the restart.
+        """
+        print("Removing the incomplete driver again.")
+        nvidia_packages = [name for name in packages if name.startswith("nvidia-")]
+        subprocess.run(["apt-get", "purge", "-y", "--autoremove", *nvidia_packages])
+
+    def notice(self):
+        """Prints one short hint if a driver is missing. Used when a terminal is opened."""
+        recipe = RECIPES.get(self.find_distro(), {})
+        if "command" not in recipe:
+            return
+        for gpu in self.find_graphicscard():
+            if gpu["vendor"] != NVIDIA or gpu["driver"] not in (None, "nouveau"):
+                continue
+            family = self.find_family(self.find_chip(gpu))
+            driver_type = self.find_nvidia_driver(family)
+            if driver_type in (None, "none") or family in recipe.get("too_new", []):
+                continue
+            if self.driver_built():
+                print("EarthOS: The NVIDIA driver is installed but not active. Please restart.")
+                print("With Secure Boot, register its key first:")
+                print(f"  sudo mokutil --import {MOK_KEY}")
+            else:
+                print("EarthOS: A driver for your NVIDIA graphics card is available. Install it with:")
+                print("  sudo earthos-treiber --install")
+            return
+
+    def start(self, install=False, auto=False):
+        """Runs all steps one after another. Returns False if something went wrong.
+
+        install: really install the driver.
+        auto: also install, but nobody is watching (EarthOS installer).
+        """
         if self.test:
             print("TEST MODE: Nothing will be installed.")
 
@@ -229,12 +282,19 @@ class Driverscript():
             print("  1. After the installation, register the key with the command shown then.")
             print("  2. Restart. A blue screen (MOK Management) appears.")
             print("  3. Choose 'Enroll MOK', 'Continue', 'Yes' and enter your one-time password.")
-        if self.test or not install:
+        if self.test or not (install or auto):
             print("Would run:", " ".join(recipe["command"] + packages))
             return True
 
         # Step 6: Really install.
-        return self.install_nvidia_driver(recipe, packages)
+        if auto and secureboot is not False:
+            # Nobody could confirm the key now, and without it the driver does not load.
+            print("Skipped because of Secure Boot. Install later: sudo earthos-treiber --install")
+            return True
+        success = self.install_nvidia_driver(recipe, packages)
+        if auto and not success and os.geteuid() == 0:
+            self.remove_nvidia_driver(packages)
+        return success
 
     def secureboot_status(self):
         """Checks Secure Boot. Returns True (on), False (off) or None (unknown).
@@ -261,9 +321,12 @@ class Driverscript():
 
 if __name__ == "__main__":
     arguments = sys.argv[1:]
-    if arguments not in ([], ["--install"]):
+    if arguments not in ([], ["--install"], ["--auto"], ["--notice"]):
         sys.exit(__doc__)
+    if arguments == ["--notice"]:
+        Driverscript().notice()
+        sys.exit(0)
     # Driverscript() automatically calls __init__, which checks for test mode.
-    success = Driverscript().start(install=bool(arguments))
+    success = Driverscript().start(install=arguments == ["--install"], auto=arguments == ["--auto"])
     # 0 = all good, 1 = error. This lets other programs check the result.
     sys.exit(0 if success else 1)
