@@ -56,7 +56,15 @@ jobs:
             echo "::error::The secret APT_SIGNING_KEY is missing. See apt-repo/README.md."
             exit 1
           fi
-          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          # gpg exits with an error on small formatting problems even when the key was
+          # imported (e.g. "invalid armor header" when the empty line after the BEGIN line
+          # got lost while pasting the secret). So check the result instead; build-repo.sh
+          # then checks that it is the right key.
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import || true
+          if ! gpg --batch --list-secret-keys --with-colons | grep -q '^sec'; then
+            echo "::error::Could not import the secret APT_SIGNING_KEY. Paste the whole private key again, see apt-repo/README.md."
+            exit 1
+          fi
 
       - name: Build repository
         run: |
