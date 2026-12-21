@@ -1,0 +1,52 @@
+# EarthOS defaults for GNOME. Every user starts with these values and can change them
+# in Settings. The files in this folder are read in alphabetical order, so "90_" wins over
+# Debian's own defaults (e.g. 10_desktop-base). Hook 0900-look compiles them during the build.
+# The favorite apps in the dock are set by hook 0900-look, because it checks which apps exist.
+#
+# Try a value on a running system first, e.g.:
+#   gsettings set org.gnome.desktop.interface accent-color 'green'
+# List all keys of a group:
+#   gsettings list-recursively org.gnome.desktop.interface
+
+# Wallpaper: day version in light mode, night version in dark mode
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/earthos/earthos-day.svg'
+picture-uri-dark='file:///usr/share/backgrounds/earthos/earthos-night.svg'
+picture-options='zoom'
+primary-color='#0a1c31'
+
+# Lock screen
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/earthos/earthos-night.svg'
+picture-options='zoom'
+primary-color='#0a1c31'
+
+# Dark mode and teal as the accent color (buttons, switches, selections).
+# Accent colors: blue, teal, green, yellow, orange, red, pink, purple, slate
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+accent-color='teal'
+clock-show-weekday=true
+
+# Minimize, maximize and close buttons in every window (GNOME only shows "close")
+[org.gnome.desktop.wm.preferences]
+button-layout='appmenu:minimize,maximize,close'
+
+# Laptops: tap the touchpad to click
+[org.gnome.desktop.peripherals.touchpad]
+tap-to-click=true
+
+# Extensions that are on from the start: the dock, and tray icons (e.g. Discord, Steam)
+[org.gnome.shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
+
+# Dock: at the bottom, hides when a window covers it
+[org.gnome.shell.extensions.dash-to-dock]
+dock-position='BOTTOM'
+dock-fixed=false
+intellihide=true
+extend-height=false
+dash-max-icon-size=48
+show-trash=false
+show-mounts=false
+click-action='minimize-or-previews'

@@ -32,6 +32,9 @@ Debian (`sudo apt update && sudo apt upgrade`).
 | `config/package-lists/desktop.list.chroot` | Which Debian packages go into the system. Add a line, rebuild, done. |
 | `config/hooks/normal/*.hook.chroot` | Shell scripts that run **inside** the new system during the build (here: the name in `/etc/os-release`). |
 | `config/includes.chroot/` | Files that are copied 1:1 into the system. `etc/skel/` = template for every new user. |
+| `config/includes.chroot/usr/share/glib-2.0/schemas/90_earthos.gschema.override` | The look: default settings for GNOME (dark mode, accent color, wallpaper, window buttons, dock). Hook `0900-look` activates them. |
+| `config/includes.chroot/usr/share/backgrounds/earthos/` | The wallpapers (`earthos-day.svg` for light mode, `earthos-night.svg` for dark mode). |
+| `config/includes.chroot/usr/share/icons/hicolor/scalable/apps/earthos-logo.svg` | The logo, e.g. in Settings → System → About. |
 | `splash.svg` | The image in the boot menu (640x480). Edit it with Inkscape or replace it with your own SVG. |
 | `build.sh` | Calls `lb config` (basic settings) and `lb build`. |
 
@@ -39,7 +42,6 @@ After the first build, it is worth looking into `/root/distro-build/config/`: th
 the settings that `lb config` generated.
 
 ## Ideas for the next rounds
-- GNOME defaults (wallpaper, theme, dock) via dconf files in `includes.chroot/etc/dconf/`
 - A custom settings app (Python + GTK4/libadwaita) as its own package
 - A custom Plymouth theme (image shown during startup and shutdown)
 - Build custom packages with `dpkg-deb` and put them in `config/packages.chroot/`

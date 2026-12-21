@@ -1,0 +1,39 @@
+#!/bin/sh
+# Runs INSIDE the new system during the build and activates the EarthOS look:
+# wallpaper, accent color, dock and logo. The settings themselves are in
+# includes.chroot/usr/share/glib-2.0/schemas/90_earthos.gschema.override.
+set -e
+SCHEMAS=/usr/share/glib-2.0/schemas
+
+# 1. Favorite apps in the dock. Only apps that are really installed, because the
+#    package names change between Debian versions (e.g. which terminal GNOME uses).
+FAVORITES=""
+for app in firefox-esr org.gnome.Nautilus org.gnome.Software \
+           org.gnome.Console org.gnome.Terminal org.gnome.Settings; do
+  [ -f "/usr/share/applications/$app.desktop" ] || continue
+  # Only one terminal: if Console is there, skip the older Terminal
+  if [ "$app" = org.gnome.Terminal ] && [ -f /usr/share/applications/org.gnome.Console.desktop ]; then
+    continue
+  fi
+  FAVORITES="$FAVORITES${FAVORITES:+, }'$app.desktop'"
+done
+cat > "$SCHEMAS/91_earthos-favorites.gschema.override" <<OVERRIDE
+# Written by hook 0900-look during the build: the apps that are pinned to the dock.
+[org.gnome.shell]
+favorite-apps=[$FAVORITES]
+OVERRIDE
+echo "Dock apps: $FAVORITES"
+
+# 2. Settings for the dock only work if its package put its schema here.
+if ! ls "$SCHEMAS"/org.gnome.shell.extensions.dash-to-dock.gschema.xml >/dev/null 2>&1; then
+  echo "WARNING: dock settings not found, the dock keeps its own defaults (look hook)"
+fi
+
+# 3. Turn the .override files into the database GNOME reads. Without this step
+#    the new defaults do nothing.
+glib-compile-schemas "$SCHEMAS"
+
+# 4. Logo (icon "earthos-logo", named in os-release by hook 0500): refresh the icon cache.
+if command -v gtk-update-icon-cache >/dev/null; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi

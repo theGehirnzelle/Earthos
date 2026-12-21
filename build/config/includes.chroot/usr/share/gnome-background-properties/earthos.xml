@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<!-- Makes the EarthOS wallpaper show up in Settings -> Appearance.
+     "filename" is used in light mode, "filename-dark" in dark mode. -->
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>EarthOS</name>
+    <filename>/usr/share/backgrounds/earthos/earthos-day.svg</filename>
+    <filename-dark>/usr/share/backgrounds/earthos/earthos-night.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#0a1c31</pcolor>
+    <scolor>#0a1c31</scolor>
+  </wallpaper>
+</wallpapers>
