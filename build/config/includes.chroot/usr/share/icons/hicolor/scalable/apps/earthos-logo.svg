@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- EarthOS logo: the globe from the boot screen. Shown e.g. in Settings -> System -> About. -->
+  <defs>
+    <radialGradient id="sea" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#3a8fd9"/>
+      <stop offset="1" stop-color="#0c3460"/>
+    </radialGradient>
+    <clipPath id="globe"><circle cx="64" cy="64" r="56"/></clipPath>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="#5cc8ff" opacity="0.25"/>
+  <circle cx="64" cy="64" r="56" fill="url(#sea)"/>
+  <g clip-path="url(#globe)" fill="#4caf50">
+    <path d="M28 23 q18 -14 36 -5 q9 9 -4 20 q-14 5 -9 18 q4 13 -13 16 q-16 2 -20 -14 q-5 -20 10 -35z"/>
+    <path d="M78 59 q16 -5 27 7 q9 13 -4 27 q-11 13 -23 4 q-9 -9 -5 -22 q2 -13 5 -16z"/>
+    <path d="M87 14 q13 -4 20 5 q4 7 -7 9 q-11 0 -13 -14z"/>
+  </g>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="#9fe9ff" stroke-width="2" opacity="0.7"/>
+</svg>

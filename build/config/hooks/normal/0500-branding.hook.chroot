@@ -11,6 +11,8 @@ rm -f /etc/os-release
 sed -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"$NAME (based on Debian 13)\"/" \
     -e "s/^NAME=.*/NAME=\"$NAME\"/" \
     /usr/lib/os-release > /etc/os-release
+# Logo shown e.g. in Settings -> System -> About (the icon is in includes.chroot/usr/share/icons/)
+echo 'LOGO=earthos-logo' >> /etc/os-release
 
 # Greeting on the text console
 printf '%s \\n \\l\n\n' "$NAME" > /etc/issue
